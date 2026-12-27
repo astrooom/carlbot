@@ -112,6 +112,8 @@ def make_report(call: Conversation, summary: Summary) -> Report:
     """Add the exact records, and flag any figure in the summary that nobody said."""
     said = set().union(*(amounts(text) for _, text in call.transcript)) | call.gate.sayable
     said |= {n * 1000 for n in said}
+    prices = {o.terms.amount for o in call.offers if o.terms.amount}
+    said |= {abs(a - b) for a in prices for b in prices}  # "5 000 kr less than before" is fair
     text = " ".join([summary.outcome, *summary.promises, *summary.open_questions, summary.next_step])
     strange = sorted(n for n in amounts(text) - said if n >= 100)
     warnings = [f"The summary mentions {n}, which was not said on the call." for n in strange]

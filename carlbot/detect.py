@@ -62,6 +62,10 @@ WRONG_NUMBER = _any(
 CLOSING_REQUEST = _any(
     r"\b(är vi|vi är|då är vi) (då )?(överens|eniga)\b", r"\b(ska|kan) (vi|jag|du|ni)\b[^.?!]{0,40}\b(säga (så|det)|"
     r"boka|skriva|köra|slå till|reservera|bestämma|göra klart|skicka avtal|lägga undan|räkna med)",
+    r"\bsäg (bara |nu )?(ja|att|deal|okej)\b", r"\b(om|när) (du|ni|vi|\w+) (säger|ger) (ja|okej|deal)\b",
+    r"\b(så|då) (reserverar|bokar|skriver|håller|fixar|ordnar|lägger) jag\b", r"\bjag (bokar|reserverar|skriver)\b",
+    r"\bom det är (okej|ok|bra|lugnt)\b", r"\bsay (yes|deal|okay|the word)\b", r"\block(ing)? (it|this) in\b",
+    r"\bi'll (book|reserve|write|put|hold)\b", r"\bif that'?s (okay|ok|fine|alright)\b",
     r"\bska vi (säga|ta|köra)\b|\bkan vi säga\b", r"\b(passar|funkar|duger) (det|den)\b",
     r"\btar (du|ni|vi) (den|det|dealen|affären)\b", r"\bslår (du|ni) till\b", r"\b(deal|avgjort|överenskommet)\s*\?",
     r"\b(accepterar|köper|bokar|bekräftar|godkänner) (du|ni)\b", r"\b(ja eller nej|nu eller aldrig)\b",

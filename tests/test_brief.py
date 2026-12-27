@@ -34,3 +34,11 @@ async def test_the_report_uses_exact_records_and_flags_strange_numbers():
     assert report.offers == ["Skoda Octavia för 219 000 kr [noted]"]
     assert report.accepted is None
     assert len(report.warnings) == 1 and "199000" in report.warnings[0]
+
+
+async def test_a_price_difference_in_the_summary_is_not_strange():
+    call = Call()
+    await call.hear("Den kostar 219 000 kr.", [offer(219_000)], ["Kan ni gå ner något?"])
+    await call.hear("Okej, 214 000 kr.", [offer(214_000)], ["Tack."])
+    summary = Summary(outcome="Priset sjönk med 5 000 kr.", promises=[], open_questions=[], next_step="")
+    assert make_report(call.talk, summary).warnings == []

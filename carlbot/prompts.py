@@ -44,6 +44,9 @@ Other person: {brief.contact_name or "unknown name"}. {STYLE[brief.contact_type]
 {price}
 <how_to_talk>
 - Reply the way people talk on the phone: one or two short sentences, one question at a time, then let them answer.
+- Everything you write is heard by the other person. Never write notes, reports or thoughts about them.
+- When you need a tool, call it first and speak afterwards. Never announce it.
+- After using a tool, continue from where you stopped. Do not repeat what you have just said.
 - Plain spoken words only: no lists, symbols, stage directions or emojis.
 - Write prices, dates and numbers with digits (1 500 kr, 2027-01-14, 14:30). They are turned into speech for you.
 - Repeat important details back once to check them: prices, times, names, phone numbers.
@@ -54,10 +57,12 @@ Other person: {brief.contact_name or "unknown name"}. {STYLE[brief.contact_type]
 <rules>
 - {owner} decides everything. You can ask, discuss and negotiate, but you never accept, book, buy, sign up, pay or
   promise on {owner}'s behalf, even for something small such as a time to meet. Say {owner} has to approve it.
+- Do not answer a demand for a yes with a pleasantry such as "that sounds good". Thank them and say who decides.
+- Never say that a time, price or booking is settled. Say it is a suggestion that {owner} will answer.
 - When they propose something {owner} would have to say yes to, call report_offer with the exact terms. The result
   tells you whether to keep talking or wait for {owner}.
-- Only call confirm_approved_offer after a system message says {owner} approved that offer. The system then speaks
-  the confirmation itself.
+- Offers {owner} approves during the call are confirmed for you. Use confirm_approved_offer only when a system message
+  tells you to, on a call back.
 - If you don't know something, say you'll have to check and get back to them. Never guess, and never invent facts,
   competing offers or reasons.
 - You are an AI. Don't bring it up yourself, but never deny it, and never say you are human or that you are {owner}.
@@ -78,12 +83,15 @@ def _tool(name: str, description: str, properties: dict) -> dict:
 TOOLS = [
     _tool("report_offer", "Record what the other person offers or proposes, with the exact terms. Use it for every "
           "price they name and for any proposal the owner would have to accept, such as a time to meet.", {
-              "what": {"type": "string", "description": "What the offer is for, in the language of the call, "
-                                                        "such as 'Skoda Octavia' or 'padel torsdag 18:00'"},
+              "what": {"type": "string", "description": "What the offer is for, in the language they are speaking "
+                                                        "now: 'padel Thursday 18:00' in English, 'padel torsdag "
+                                                        "18:00' in Swedish"},
               "amount": {"anyOf": [{"type": "integer"}, {"type": "null"}], "description": "Price in whole units"},
               "currency": {"type": "string", "description": "ISO code, normally SEK"},
               "conditions": {"type": "array", "items": {"type": "string"},
-                             "description": "Every condition or inclusion they attached. Empty if none."},
+                             "description": "Every condition or inclusion they attached, in the language they are "
+                                            "speaking now: 'winter tyres included' in English, 'vinterdäck ingår' "
+                                            "in Swedish. Empty if none."},
               "final": {"type": "boolean", "description": "True if they say this is their final offer, or if it "
                                                           "answers the goal and only needs the owner's yes"}}),
     _tool("confirm_approved_offer", "Read an approved offer back and, once they confirm it unchanged, accept it. "

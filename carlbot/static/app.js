@@ -180,7 +180,7 @@ async function call() {
       s.next_step ? [el("h2", {}, "Next step"), el("p", {}, s.next_step)] : []]
       : el("p", { className: "muted" }, "Writing the summary..."),
     c.offers.length ? [el("h2", {}, "Offers"), list(c.offers.map((o) => `${o.text} (${o.status})`))] : [],
-    c.offers.filter((o) => o.status === "pending").map((o) => decision(o, false)),
+    c.offers.filter((o) => o.status === "pending" || o.status === "noted").slice(-1).map((o) => decision(o, false)),
     c.offers.filter((o) => o.status === "approved").map(again),
     el("h2", {}, "Transcript"), transcript(c.transcript),
     el("div", { className: "row" }, button("Delete this call", async () => {

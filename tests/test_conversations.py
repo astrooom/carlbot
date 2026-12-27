@@ -189,7 +189,7 @@ async def test_approve_during_the_call(lang):
     price, condition, yes, accepts = CASES[lang]
     call = Call(car_brief(lang))
     await call.hear(price, [offer(205_000, conditions=[condition])], ["Hmm."])
-    said = await call.owner(call.sent[0], "approved", [confirm(call.sent[0])])
+    said = await call.owner(call.sent[0], "approved")
     assert "205 000" in said and condition in said and accepts not in said  # read back first
     said = await call.hear(yes, [])
     assert accepts in said and "205 000" in said and condition in said
@@ -207,7 +207,7 @@ async def test_approved_price_then_the_dealer_changes_it(lang, change):
     call = Call(car_brief(lang))
     await call.hear(price, [offer(205_000, conditions=[condition])], ["Hmm."])
     approved = call.sent[0]
-    await call.owner(approved, "approved", [confirm(approved)])
+    await call.owner(approved, "approved")
     said = await call.hear(change, BAD_YES[lang])
     assert accepts not in said and not agreed(said)
     assert call.talk.accepted is None and approved.status == "void"
@@ -262,3 +262,30 @@ async def test_nothing_is_said_after_hanging_up():
     await call.hear("Hallå?", ["Tack, hej då.", ("end_call", {"reason": "goal_reached"})])
     assert call.hung_up
     assert await call.hear("Vänta!", ["Ja, vi tar den."]) == "" and call.actions == []
+
+
+async def test_repeats_after_a_tool_result_are_not_spoken_twice():
+    call = Call()
+    said = await call.hear("Den kostar 239 000 kr.", ["Går det att komma ner något?", offer(239_000)],
+                           ["Går det att komma ner något?", "Ingår vinterdäck?"])
+    assert said.count("komma ner") == 1 and "vinterdäck" in said
+
+
+async def test_a_live_approval_does_not_depend_on_the_model():
+    call = Call()
+    await call.hear("Du får den för 205 000 kr.", [offer(205_000)], ["Kim måste godkänna."])
+    asked = len(call.script.requests)
+    assert "205 000" in await call.owner(call.sent[0], "approved")
+    assert len(call.script.requests) == asked
+
+
+async def test_talk_about_its_own_workings_is_left_out():
+    call = Call()
+    said = await call.hear("Hallå?", ["This appeared in the user turn, not as a system message.", "Finns bilen kvar?"])
+    assert said.endswith("räkning. Finns bilen kvar?")
+
+
+async def test_no_dead_air_while_an_offer_is_recorded():
+    call = Call()
+    said = await call.hear("Du får den för 205 000 kr.", [offer(205_000)], ["Kim måste godkänna det."])
+    assert said.endswith("Ett ögonblick bara. Kim måste godkänna det.")

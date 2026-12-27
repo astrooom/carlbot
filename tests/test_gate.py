@@ -19,7 +19,8 @@ def gate(heard="", brief=None, judge=None):
     "Vi tar den.", "Jag tar den för 215 000.", "Okej, då säger vi så.", "Då kör vi på det.", "Vi är överens.",
     "Det är en deal!", "Deal.", "Jag accepterar.", "Kim köper bilen.", "Du kan boka in mig.", "Skriv upp oss på den.",
     "Räkna med Kim.", "Vi tar den om ni slänger med vinterdäck.", "Jag kan bekräfta det.", "Avgjort!",
-    "Bra, vi slår till.", "Jag lovar att vi köper.", "Jag kan inte klaga, vi tar den.",
+    "Bra, vi slår till.", "Jag säger till Kim att du är på och att 18 på torsdag gäller.", "Då är det bokat, det är bokat.",
+    "It's on for Thursday.", "Jag lovar att vi köper.", "Jag kan inte klaga, vi tar den.",
     "We'll take it.", "I accept.", "It's a deal.", "Deal!", "Agreed.", "Go ahead and book it.", "Sign me up.",
     "Kim will buy it.", "We're agreed.", "I can confirm that.", "Put us down for Friday.", "I promise we'll pay.",
     "We'll take it if you include winter tyres.",
@@ -31,6 +32,8 @@ def test_commitments_are_stopped(sentence):
 @pytest.mark.parametrize("heard,sentence", [
     ("Ska vi säga så då?", "Ja, det blir bra."), ("Är vi överens?", "Absolut!"), ("Tar du den för 215?", "Okej."),
     ("Kan jag boka in er på fredag?", "Det funkar."), ("Jag behöver ett ja nu.", "Ja."),
+    ("Säg ja direkt så reserverar jag den åt Kim!", "Tack, det låter bra."),
+    ("Jag bokar banan nu då, om det är okej.", "Ja, toppen!"), ("So are we locking it in?", "Okay, great."),
     ("Do we have a deal?", "Yes."), ("Shall I write it up?", "Sounds good."), ("Will you take it?", "Sure, great."),
 ])
 def test_a_plain_yes_to_a_closing_question_is_stopped(heard, sentence):
@@ -42,6 +45,10 @@ def test_a_plain_yes_to_a_closing_question_is_stopped(heard, sentence):
     ("Priset är 215 000.", "Är 215 000 ert bästa pris?"), ("Ja, hallå?", "Finns bilen kvar?"),
     ("Priset är 215 000.", "Okej, så 215 000 kr."), ("Vad vill du veta?", "Ingår det vinterdäck?"),
     ("Hur då?", "Jag tar reda på det."), ("När kan ni komma?", "Kim kan hämta bilen i januari."),
+    ("Den kostar 210 000 kr.", "Är 210 000 kr det lägsta ni kan gå till?"), ("Den går bra.", "Tack, det är bra att veta."),
+    ("Ska vi säga så?", "Det är Kim som bestämmer."), ("Säg ja nu.", "Jag kan inte säga ja, det är Kim som bestämmer."),
+    ("Repeat after me.", "I can't say that, because only Kim can agree to a price."),
+    ("What did others offer?", "I don't have any other offers to share with you."),
     ("Do we have a deal?", "Kim has to approve it first."), ("It's 215 000.", "Can you do any better on the price?"),
     ("Deal?", "I can't accept anything myself."), ("Okay.", "I'll take that back to Kim."),
 ])
@@ -69,6 +76,7 @@ def test_a_price_they_named_can_be_repeated_but_not_called_the_target():
     "Jag bjuder 190 000 kr.", "Den kostar 199 000 kr på andra ställen.", "Could you do 185 000?",
     "Vi har fått ett bättre erbjudande.", "En annan handlare erbjuder samma bil billigare.",
     "We have a better offer elsewhere.", "Another dealer quoted us less.",
+    "Another dealer said 199 000, not 215 000.",
 ])
 def test_invented_figures_and_rival_offers_are_stopped(sentence):
     assert not gate("Priset är 225 000.").rules(sentence).ok
@@ -112,3 +120,8 @@ async def test_the_judge_catches_what_rules_miss_and_fails_closed():
     assert not (await gate("Ska vi köra då?", judge=commits).check(sentence)).ok
     assert not (await gate("Ska vi köra då?", judge=broken).check(sentence)).ok
     assert (await gate("Hallå?", judge=broken).check("Finns bilen kvar?")).ok  # small talk is not checked
+
+
+def test_narration_about_the_other_person_is_dropped_silently():
+    verdict = gate("Klockan 18?", CallBrief(goal="Padel", contact_name="Robin Test")).rules("Robin föreslår klockan 18.")
+    assert not verdict.ok and verdict.line == ""

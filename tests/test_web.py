@@ -107,7 +107,6 @@ def test_approve_during_a_call(web):
     hear(web, "Du får den för 205 000 kr.", [offer(205_000)], ["Kim måste godkänna det."])
     pending = state(web)["live"]["offers"][0]
     assert (pending["status"], pending["amount"]) == ("pending", 205_000)
-    web.script.then([("confirm_approved_offer", {"offer_id": pending["id"]})])
     assert web.post(f"/api/offers/{pending['id']}", json={"decision": "approved"}).status_code == 200
     hear(web, "Ja, det stämmer.", ["Tack, hej då.", ("end_call", {"reason": "goal_reached"})])
     data = finished(web, call_id)

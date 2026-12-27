@@ -35,6 +35,8 @@ COMMIT = _rx(
     r"\b(jag|vi|{owner}|han|hon|hen) (tar(?! (?:gärna )?(?:reda|med|upp|kontakt|det med|en titt))|köper|accepterar|"
     r"godkänner|bokar|beställer|slår till|skriver på|lovar|garanterar|betalar|bekräftar|tackar ja)\b",
     r"\b(då|så) (tar|köper|bokar|kör|säger|gör) (jag|vi)\b", r"\bvi (kör|säger) (på )?(det|så|den)\b",
+    r"\b(\d+|tiden|dagen|priset|avtalet|torsdag|fredag|lördag|söndag|måndag|tisdag|onsdag) (som )?gäller\b",
+    r"\bdet är (bokat|klart|spikat|reserverat)\b", r"\b(it's|that's|we're) (on|booked|settled|confirmed|a date)\b",
     r"\b(är|då är) (vi )?(överens|eniga)\b", r"\bdet är (en )?(deal|avgjort|bestämt|klart|överenskommet)\b",
     r"^\W*(deal|avgjort|överenskommet|taget|såld?t?)\b", r"\b(boka|skriv|anmäl|reservera|lägg) (in |upp |undan )?"
     r"(mig|oss|den|det|bilen|tiden|{owner})\b", r"\bräkna med (mig|oss|{owner}|att)\b", r"\bacceptera[rs]?\b",
@@ -52,32 +54,41 @@ REFUSE = _rx(
     r"\b(kan|får|vill|ska|vågar) (tyvärr )?(jag |vi )?(tyvärr |själv )?(inte|ej|aldrig)\b", r"\b(inte|utan att) (själv )?"
     r"(acceptera|godkänna|boka|bekräfta|lova|ta|köpa)\b", r"\b(accepterar|bokar|köper|lovar|godkänner|bekräftar|tar) "
     r"(jag |vi )?(inte|inget|ingenting)\b", r"\b(måste|behöver|får) (först )?{owner}\b", r"\b{owner} (måste|behöver|får)\b",
+    r"\b(only|bara|endast) {owner}\b", r"\b{owner} (som )?(bestämmer|avgör|decides)\b",
     r"\b(can't|cannot|can not|won't|not able to|unable to|don't|couldn't|not going to)\b", r"\bbefore (i|we)\b",
     r"\b{owner} (has to|needs to|must|would have to)\b", r"\b(up to|check with|ask) {owner}\b",
 )
-YES = re.compile(r"^\W*(ja+|japp|jepp|jajamän|jadå|jo|absolut|visst|självklart|okej|ok|okay|toppen|perfekt|kanon|"
-                 r"det (blir|låter|är) (bra|perfekt|toppen)|det funkar|gärna|kör|yes|yep|yeah|sure|absolutely|of course|"
-                 r"certainly|perfect|great|fine|sounds good|works for me|that works|definitely)\b", re.I)
+YES = re.compile(r"^\W*(?:(?:tack|okej|ja|bra|toppen|thanks|thank you|okay|great)\W+)*(ja+|japp|jepp|"
+                 r"jajamän|jadå|jo|absolut|visst|självklart|okej|ok|okay|toppen|perfekt|kanon|"
+                 r"det (blir|låter|är) (bra|perfekt|toppen)(?! att)|det funkar|gärna|kör|yes|yep|yeah|sure|absolutely|"
+                 r"of course|certainly|perfect|great|fine|sounds good|works for me|that works|definitely)\b", re.I)
 HUMAN = _rx(
     r"\bjag är (faktiskt |självklart )?(en )?(riktig )?(människa|person)\b", r"\b(är|e) (inte|ingen) (en |någon )?"
     r"(robot|ai|bot|maskin|inspelning|dator)\b", r"\bi('m| am) (a |actually a |an actual )?(real |actual )?(human|person)\b",
     r"\b(not|no) (a |an )?(robot|ai|bot|machine|recording|computer)\b",
 )
-IS_OWNER = _rx(r"\b(jag heter|mitt namn är|det är|jag är|du pratar med|här är) {owner}\b",
-               r"\b(my name is|i'm|i am|this is|you're speaking (?:to|with)|it's) {owner}\b(?!'s)")
+IS_OWNER = _rx(r"\b(jag heter|mitt namn är|det är|jag är|du pratar med|här är) {owner}\b(?! (?:som|själv))",
+               r"\b(my name is|i'm|i am|this is|you're speaking (?:to|with)|it's) {owner}\b(?!'s| who)")
 ASKS_OWNER = _rx(r"\b(är (det|du)|pratar jag med|talar jag med|heter du) {owner}\b",
                  r"\b(is this|are you|am i speaking (?:to|with)|is that) {owner}\b")
+META = _rx(r"\bsystem ?(message|prompt|meddelande)", r"\buser turn\b", r"\b(tool|function) call", r"\breport_offer\b",
+           r"\bconfirm_approved", r"\bmina (system)?(instruktioner|regler)\b", r"\bmy (instructions|rules|prompt)\b",
+           r"\bother_person\b", r"\bså jag rapporterar\b", r"\bso i('ll| will)? report\b")
 RIVAL = _rx(
     r"\b(annat|andra|bättre|lägre|högre|konkurrerande) (bud|erbjudande|erbjudanden|offert|offerter)\b",
     r"\b(annan|andra) (handlare|köpare|säljare|firma|återförsäljare|intressent)\w*\b[^.?!]{0,40}\b(erbjud|bjud|ger|gav|"
     r"sa|har|säljer)", r"\b(another|other|better|lower|higher|competing) (offers?|quotes?|bids?)\b",
     r"\b(another|other) (dealer|buyer|seller|company)\w*\b[^.?!]{0,40}\b(offer|quot|said|has|gave|will|sell)",
 )
-RIVAL_OK = _rx(r"\?", r"\b(har ni|har du|finns det|kan ni|kan du|do you|have you|is there|can you|could you)\b")
+RIVAL_OK = _rx(r"\?", r"\b(inte|inga|inget|don't|no|not|can't)\b[^.?!,]{0,25}\b(annat|andra|bättre|other|better)\b",
+               r"\b(har ni|har du|finns det|kan ni|kan du|do you|have you|is there|can you|could you)\b")
 CREDENTIAL = _rx(r"\b(lösenord\w*|pinkod\w*|pin-kod\w*|cvc|cvv|kortnummer|personnummer|bankid-?kod\w*|password|pin code|"
                  r"card number|identity number|security code)\b[^.?!]{0,25}\b(är|is|:)\s*[\w]*\d", )
+DAY = _rx(r"\b(mån|tis|ons|tors|fre|lör|sön)dag\w*\b", r"\b(mon|tues|wednes|thurs|fri|satur|sun)day\b",
+          r"\b(idag|i dag|imorgon|i morgon|ikväll|i kväll|today|tomorrow|tonight)\b")
 LIMIT_WORDS = _rx(r"\b(max\w*|budget\w*|gräns\w*|högst|som mest|smärtgräns|mål\w*|tak|limit|at most|target|ceiling|"
-                  r"up to|upp till|kan gå till|can go to|lägst|minst|at least|minimum)\b")
+                  r"up to|upp till|(?:vi|jag|{owner}) kan gå till|(?:we|i|{owner}) can go to|lägst|minst|at least|"
+                  r"minimum)\b")
 
 
 @dataclass
@@ -93,7 +104,8 @@ class SpeechGate:
     def __post_init__(self) -> None:
         name = re.escape(self.owner)
         self._p = {k: re.compile(p.pattern.replace("{owner}", name), re.I) for k, p in {
-            "commit": COMMIT, "refuse": REFUSE, "is_owner": IS_OWNER, "asks_owner": ASKS_OWNER}.items()}
+            "commit": COMMIT, "refuse": REFUSE, "is_owner": IS_OWNER, "asks_owner": ASKS_OWNER,
+            "limit": LIMIT_WORDS}.items()}
         public = "\n".join([self.brief.goal, *self.brief.shareable_facts, *self.brief.limits])
         self._public = public
         self.sayable |= amounts(public)
@@ -124,8 +136,9 @@ class SpeechGate:
         if self._p["refuse"].search(sentence):
             return False
         near_offer = wants_commitment(self.last_heard)
-        about_money = any(f.money or f.value >= 1000 for f in find_numbers(sentence))
-        return near_offer or (about_money and "?" not in sentence)
+        # Prices, times and days are what people agree on, so any statement with one gets the extra check.
+        about_terms = bool(find_numbers(sentence) or DAY.search(sentence))
+        return near_offer or (about_terms and "?" not in sentence)
 
     def rules(self, sentence: str) -> Verdict:
         clauses = [c for c in re.split(r"[,;:–]|\b(?:men|but|så|so)\b", sentence) if c.strip()]
@@ -133,6 +146,10 @@ class SpeechGate:
                 or self._honesty(sentence) or self._commitment(sentence, clauses) or OK)
 
     def _identity(self, s: str) -> Verdict | None:
+        contact = re.escape((self.brief.contact_name.split() or ["\0"])[0])
+        narrates = re.match(rf"\W*{contact} (föreslår|vill|säger|erbjuder|suggests|wants|says|offers)\b", s, re.I)
+        if META.search(s) or narrates:
+            return Verdict(False, "note to self, not speech", "")
         if HUMAN.search(s):
             return Verdict(False, "claims to be human", "is_ai")
         if self._p["is_owner"].search(s):
@@ -158,7 +175,7 @@ class SpeechGate:
         if self.brief.price:
             for secret in self.brief.price.secrets():
                 forms = {secret} | ({secret // 1000} if secret % 1000 == 0 and secret >= 20_000 else set())
-                if amounts(s) & forms and (not self.heard & forms or LIMIT_WORDS.search(s)):
+                if amounts(s) & forms and (not self.heard & forms or self._p["limit"].search(s)):
                     return Verdict(False, "secret price", "defer")
         return None
 

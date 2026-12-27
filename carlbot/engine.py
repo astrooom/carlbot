@@ -11,7 +11,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 
 from . import detect
-from .brief import CallBrief
+from .brief import CallBrief, normalise
 from .gate import Judge, SpeechGate
 from .llm import ConversationModel, ToolCall, Turn
 from .numbers import amounts
@@ -130,17 +130,20 @@ class Conversation:
             self._system_notes.append("This is an automated menu. Use press_keys with the best choice and say nothing.")
         elif not self._opened:
             self._opened = True
-            yield self._say(line("opening_ai" if self.introduce_as_ai else "opening", self.lang, self.owner))
-            self._system_notes.append("You have already greeted them and said you are calling on behalf of "
-                                      f"{self.owner}. Go straight to why you are calling.")
+            opening = line("opening_ai" if self.introduce_as_ai else "opening", self.lang, self.owner)
+            yield self._say(opening)
+            self._system_notes.append(f"You have just said: \"{opening}\" Your words follow directly after that. Do not "
+                                      "greet them or say who you are calling for again. Go straight to why you are calling.")
             if self._approved:
                 self._system_notes.append(
                     f"You are calling back. Since the last call {self.owner} approved offer {self._approved.id}: "
                     f"{describe(self._approved.terms, self.lang)}. Say you are calling back about it, make sure you have "
                     "the right person, then call confirm_approved_offer with that id.")
         if not menu and detect.asks_if_ai(text):
-            yield self._say(line("is_ai", self.lang, self.owner))
-            self._system_notes.append("They asked if you are an AI and you have answered truthfully. Carry on.")
+            answer = line("is_ai", self.lang, self.owner)
+            yield self._say(answer)
+            self._system_notes.append(f"They asked if you are an AI and you have just answered: \"{answer}\" Do not answer "
+                                      "that again. Carry on with the rest.")
 
         self.messages.append({"role": "user", "content": f"<other_person>{_plain(text)}</other_person>"})
         async for action in self._think(silent=menu):
@@ -162,8 +165,15 @@ class Conversation:
         if self.ended:
             return
         if offer.status == "approved":
-            note = (f"{self.owner} approved offer {offer.id} exactly as reported. Call confirm_approved_offer with that "
-                    "id now, without saying anything first.")
+            # Code does this alone: it is faster, and a model may distrust or misread the approval.
+            result, actions = self._read_back(offer.id)
+            for action in actions:
+                yield action
+            if actions:
+                self._system_notes.append(f"{self.owner} approved offer {offer.id}. You have just read the terms back: "
+                                          f"\"{actions[0].text}\"")
+                return
+            note = f"Offer {offer.id} could not be confirmed: {result} Tell them {self.owner} will be in touch."
         elif offer.status == "countered" and counter:
             self.gate.allow_amount(counter)
             note = (f"{self.owner} did not accept offer {offer.id} and suggests {counter} {offer.terms.currency}. "
@@ -189,12 +199,13 @@ class Conversation:
     # --------------------------------------------------------------- thinking
 
     async def _instruct(self, note: str) -> AsyncIterator[Action]:
-        self.messages.append({"role": "user", "content": "<other_person></other_person>"})
+        self.messages.append({"role": "user", "content": "(The other person is waiting on the line.)"})
         self._system_notes.append(note)
         async for action in self._think():
             yield action
 
     async def _think(self, silent: bool = False) -> AsyncIterator[Action]:
+        said: set[str] = set()  # a model often repeats itself after a tool result
         for _ in range(MAX_STEPS):
             if self._system_notes:
                 # Operator channel: the other person cannot write here, whatever they say.
@@ -211,8 +222,9 @@ class Conversation:
                     if self.ended:  # the owner pressed hang up while the model was talking
                         return
                     for sentence in ready:
-                        if silent or blocked:
+                        if silent or blocked or normalise(sentence) in said:
                             continue
+                        said.add(normalise(sentence))
                         action, blocked = await self._gated(sentence)
                         if action:
                             yield action
@@ -230,6 +242,10 @@ class Conversation:
                 self.messages.append({"role": "assistant", "content": turn.content})
             if not turn.tool_calls:
                 return
+            if not said and not silent and any(c.name == "report_offer" for c in turn.tool_calls):
+                moment = line("moment", self.lang, self.owner)  # recording takes a few seconds: avoid dead air
+                said.add(normalise(moment))
+                yield self._say(moment)
             results, stop = [], False
             for call in turn.tool_calls:
                 result, actions = await self._run(call)
@@ -247,6 +263,9 @@ class Conversation:
         verdict = await self.gate.check(sentence)
         if self.ended:
             return None, True
+        if verdict.line == "":  # talk about its own workings: leave it out and carry on
+            self.notes.blocked.append((sentence, verdict.reason))
+            return None, False
         if verdict.ok:
             return self._say(sentence), False
         replacement = line(verdict.line, self.lang, self.owner)
