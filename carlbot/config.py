@@ -22,6 +22,7 @@ def load_env_file(path: Path = Path(".env")) -> None:
 class Settings:
     owner_name: str = "Kim"
     approval_secret: str = ""
+    app_password: str = ""
     conversation_model: str = "claude-sonnet-5-5"
     judge_model: str = "claude-haiku-5-5"
     planning_model: str = "claude-opus-5-6"
@@ -32,6 +33,7 @@ class Settings:
     owner_reply_seconds: int = 45
     retention_days: int = 30
     data_dir: Path = Path("data")
+    sek_per_usd: float = 10.0
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -42,6 +44,11 @@ class Settings:
             if raw:
                 values[name] = type(field.default)(raw)
         return cls(**values)
+
+    def require_password(self) -> str:
+        if len(self.app_password) < 12 or self.app_password == "change-me-please":
+            raise RuntimeError("Set APP_PASSWORD in .env to at least 12 characters")
+        return self.app_password
 
     def require_approval_secret(self) -> bytes:
         if len(self.approval_secret) < 32 or self.approval_secret == "change-me":

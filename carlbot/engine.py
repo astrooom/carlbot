@@ -16,7 +16,7 @@ from .gate import Judge, SpeechGate
 from .llm import ConversationModel, ToolCall, Turn
 from .numbers import amounts
 from .offers import ApprovalError, ApprovalReader, Offer, Terms
-from .phrases import line
+from .phrases import describe, line
 from .prompts import TOOLS, conversation_prompt
 
 
@@ -71,7 +71,8 @@ def split_sentences(buffer: str, final: bool = False) -> tuple[list[str], str]:
 class Conversation:
     def __init__(self, brief: CallBrief, owner: str, model: ConversationModel, approvals: ApprovalReader,
                  judge: Judge | None = None, notify_owner: Callable[[Offer], Awaitable[None]] | None = None,
-                 log: Callable[[str, str], None] | None = None, introduce_as_ai: bool = False):
+                 log: Callable[[str, str], None] | None = None, introduce_as_ai: bool = False,
+                 approved: Offer | None = None):
         if problems := brief.problems():
             raise ValueError(problems[0])
         self.brief, self.owner, self.model, self.approvals = brief, owner, model, approvals
@@ -91,6 +92,7 @@ class Conversation:
         self._confirming: Offer | None = None  # approved offer that was just read back
         self._opened = False
         self._silences = 0
+        self._approved = approved  # set when calling back to accept an offer the owner has approved since
 
     # ------------------------------------------------------------------ input
 
@@ -131,6 +133,11 @@ class Conversation:
             yield self._say(line("opening_ai" if self.introduce_as_ai else "opening", self.lang, self.owner))
             self._system_notes.append("You have already greeted them and said you are calling on behalf of "
                                       f"{self.owner}. Go straight to why you are calling.")
+            if self._approved:
+                self._system_notes.append(
+                    f"You are calling back. Since the last call {self.owner} approved offer {self._approved.id}: "
+                    f"{describe(self._approved.terms, self.lang)}. Say you are calling back about it, make sure you have "
+                    "the right person, then call confirm_approved_offer with that id.")
         if not menu and detect.asks_if_ai(text):
             yield self._say(line("is_ai", self.lang, self.owner))
             self._system_notes.append("They asked if you are an AI and you have answered truthfully. Carry on.")
@@ -201,11 +208,14 @@ class Conversation:
                         ready, buffer = split_sentences(buffer, final=True)
                     else:
                         ready, buffer = split_sentences(buffer + part)
+                    if self.ended:  # the owner pressed hang up while the model was talking
+                        return
                     for sentence in ready:
                         if silent or blocked:
                             continue
                         action, blocked = await self._gated(sentence)
-                        yield action
+                        if action:
+                            yield action
             except Exception as error:  # network, rate limit, bad output: never leave them hanging
                 self.notes.open_questions.append(f"The call ended early because of a technical error "
                                                  f"({type(error).__name__}).")
@@ -233,8 +243,10 @@ class Conversation:
         async for action in self._close("trouble", "error"):
             yield action
 
-    async def _gated(self, sentence: str) -> tuple[Say, bool]:
+    async def _gated(self, sentence: str) -> tuple[Say | None, bool]:
         verdict = await self.gate.check(sentence)
+        if self.ended:
+            return None, True
         if verdict.ok:
             return self._say(sentence), False
         replacement = line(verdict.line, self.lang, self.owner)

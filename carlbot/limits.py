@@ -62,19 +62,30 @@ class CallGuard:
     def authorise(self, raw_number: str, brief) -> Number:
         """Check every rule and reserve the single call slot. Raises CallRefused."""
         number = check_number(raw_number)
-        if problems := brief.problems():
-            raise CallRefused(problems[0])
-        if not self.store.brief_approved(brief):
-            raise CallRefused("The brief has to be approved, unchanged, before calling.")
+        self._check_brief(brief)
         now, s = self.clock(), self.settings
         recent = self.store.calls_to(number.e164, since=now - 86400)
         if len(recent) >= s.max_calls_per_number_per_day:
             raise CallRefused("This number has already been called the maximum number of times today.")
         if recent and now - max(recent) < s.min_seconds_between_redials:
             raise CallRefused("This number was called a moment ago. Wait a little before trying again.")
-        worst = estimate_cost(s.max_call_seconds, number.kind)
-        if self.store.spent(since=now - 86400) + worst > s.daily_cap_sek:
+        self._reserve(brief, number, now, estimate_cost(s.max_call_seconds, number.kind))
+        return number
+
+    def authorise_practice(self, brief) -> None:
+        """A practice call dials nobody, but still uses the single call slot and the daily cap."""
+        self._check_brief(brief)
+        worst = self.settings.max_call_seconds / 60 * AI_SEK_PER_MINUTE
+        self._reserve(brief, Number("practice", "practice"), self.clock(), worst)
+
+    def _check_brief(self, brief) -> None:
+        if problems := brief.problems():
+            raise CallRefused(problems[0])
+        if not self.store.brief_approved(brief):
+            raise CallRefused("The brief has to be approved, unchanged, before calling.")
+
+    def _reserve(self, brief, number: Number, now: float, worst: float) -> None:
+        if self.store.spent(since=now - 86400) + worst > self.settings.daily_cap_sek:
             raise CallRefused("The daily spending cap does not leave room for another call.")
         if not self.store.reserve_call(brief, number, now):
             raise CallRefused("Another call is already in progress.")
-        return number
