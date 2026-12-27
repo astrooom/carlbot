@@ -3,8 +3,8 @@
 A personal AI phone agent. You give it a task, it makes the call in Swedish or English, stays within your
 instructions and reports back. It never says yes to anything on your behalf unless you have approved the exact terms.
 
-> **Status: in development.** The conversation engine, the safety rules and the text simulator are in place.
-> The web app and real phone calls are not built yet.
+> **Status: in development.** The conversation engine, the safety rules, the text simulator and the web app
+> are in place. Real phone calls are not connected yet: for now you practise by playing the other person.
 
 ## How it works
 
@@ -41,11 +41,22 @@ pytest -m live -s           # real models on both sides, costs a little
 
 In the simulator you play both the person being called and the owner.
 
+## Run the web app
+
+Set `ANTHROPIC_API_KEY`, `OWNER_NAME`, `APPROVAL_SECRET` and `APP_PASSWORD` in `.env`, then:
+
+```sh
+mkdir -p data
+docker compose up -d --build      # or without Docker: python -m carlbot.web
+```
+
+It listens on `127.0.0.1:8420` only. Put HTTPS in front of it, for example with a tunnel or a reverse proxy. Login needs
+HTTPS, except on localhost. To move to another server, copy the folder, including `.env` and `data/`.
+
 ## Known limits
 
 - The gate uses patterns plus a model check. It is strict and tested, but no filter for natural language is perfect.
   Sometimes it stops a harmless sentence and says that the owner has to decide.
-- Approvals live in memory for now, so they do not survive a restart.
 - The EU AI Act has rules on telling people that they are talking to an AI. Check what applies to you.
   The engine can open calls with an AI introduction (`introduce_as_ai`).
 

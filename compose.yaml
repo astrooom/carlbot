@@ -1,0 +1,16 @@
+# All state is in ./data and .env. To move to another server, copy this folder and run: docker compose up -d --build
+services:
+  carlbot:
+    build: .
+    env_file: .env
+    user: "${CARLBOT_UID:-1000}:${CARLBOT_GID:-1000}"
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "127.0.0.1:8420:8420"   # local only; put an HTTPS proxy or tunnel in front
+    restart: unless-stopped
+    read_only: true
+    tmpfs: /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
