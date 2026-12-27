@@ -55,6 +55,9 @@ HTTPS, except on localhost. To move to another server, copy the folder, includin
 
 ## Known limits
 
+- Speed, measured in December 2026 on one server: the first sentence was ready after 1.5 s (median) with Claude Sonnet 5.5
+  and 0.95 s with Claude Haiku 5.5. Sonnet is the default because its Swedish was better. Speech recognition and voice
+  will add to this.
 - The gate uses patterns plus a model check. It is strict and tested, but no filter for natural language is perfect.
   Sometimes it stops a harmless sentence and says that the owner has to decide.
 - The EU AI Act has rules on telling people that they are talking to an AI. Check what applies to you.
